@@ -21,7 +21,7 @@ Trong **Settings → Functions → Bindings** (hoặc dùng sẵn `wrangler.toml
 ## 3. Triển khai
 - Kéo thả/đẩy toàn bộ thư mục này lên GitHub kết nối Cloudflare Pages (Build command: **để trống**, Build output directory: **`public`**), hoặc chạy:
   ```bash
-  npx wrangler pages deploy public
+  npx wrangler deploy
   ```
 - Truy cập trang công khai tại `/` và trang quản trị nội bộ tại `/admin`.
 - Website mặc định chặn tìm kiếm công khai qua `robots.txt`, `_headers` (`X-Robots-Tag: noindex, nofollow`) và thẻ `<meta name="robots">`.
