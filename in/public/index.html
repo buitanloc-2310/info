@@ -279,12 +279,12 @@ html.dark .logo-stage {
       vi: [
         ['home','Trang chủ'],['ho-so-nang-luc','Hồ sơ năng lực'],['ho-so-hoat-dong','Hoạt động'],
         ['hop-dong-tai-tro','Hợp đồng'],['bien-ban-mou','MOU & Thư ngỏ'],['quy-che-phap-ly','Pháp lý'],
-        ['bao-tro-phap-ly','Bảo trợ Pháp lý'],['he-sinh-thai','Hệ sinh thái'],['thuong-hieu','Thương hiệu'],['hop-tac','Hợp tác']
+        ['bao-tro-phap-ly','Bảo trợ Pháp lý'],['he-sinh-thai','Hệ sinh thái'],['thuong-hieu','Thương hiệu'],['hop-tac','Hợp tác'],['tra-cuu','Tra cứu']
       ],
       en: [
         ['home','Home'],['ho-so-nang-luc','Capacity Profile'],['ho-so-hoat-dong','Activities'],
         ['hop-dong-tai-tro','Contracts'],['bien-ban-mou','MOU & Letter'],['quy-che-phap-ly','Governance'],
-        ['bao-tro-phap-ly','Legal Patronage'],['he-sinh-thai','Ecosystem'],['thuong-hieu','Brand Kit'],['hop-tac','Partnership']
+        ['bao-tro-phap-ly','Legal Patronage'],['he-sinh-thai','Ecosystem'],['thuong-hieu','Brand Kit'],['hop-tac','Partnership'],['tra-cuu','Track']
       ]
     };
     const SF_PORTALS = {
@@ -453,7 +453,8 @@ html.dark .logo-stage {
 
         const ftD = document.getElementById('ft-dossiers');
         ftD.innerHTML = '';
-        SF_NAV[st.lang].slice(1, 7).forEach(([key, label]) => {
+        const ftItems = SF_NAV[st.lang].slice(1, 7).concat([['tra-cuu', isVi ? 'Tra cứu hồ sơ hợp tác' : 'Track Proposal Status']]);
+        ftItems.forEach(([key, label]) => {
           const li = document.createElement('li');
           const b = document.createElement('button');
           b.type = 'button'; b.textContent = label;
@@ -582,12 +583,10 @@ html.dark .logo-stage {
         try {
           partners = JSON.parse(localStorage.getItem('sf_public_partners_v1') || '[]');
         } catch (_) { partners = []; }
-        if (!Array.isArray(partners) || !partners.length) {
-          partners = [
-            { org: 'VNV – Cộng Đồng Tình Nguyện Việt Nam', role: st.lang==='vi'?'Đơn vị Bảo trợ Pháp lý':'Legal Patronage Unit', unit: st.lang==='vi'?'Toàn Hệ Sinh Thái Sky First':'Entire Sky First Ecosystem', approvedAt: '2026' },
-            { org: 'CLB Tranh biện Học sinh THPT Chuyên', role: st.lang==='vi'?'Bảo trợ truyền thông & Báo chí':'Media & Press Sponsorship', unit: st.lang==='vi'?'Hệ thống Cuộc thi Học thuật':'Academic Competitions', approvedAt: '12/2026' }
-          ];
-        }
+        const basePartner = { org: 'VNV – Cộng đồng Tình nguyện Việt Nam', role: st.lang==='vi'?'Đơn vị Bảo trợ Pháp lý':'Legal Patronage Unit', unit: st.lang==='vi'?'Toàn Hệ Sinh Thái Sky First':'Entire Sky First Ecosystem', approvedAt: '2026' };
+        const liveList = Array.isArray(partners) ? partners.filter((x) => x && x.visible !== false && x.org) : [];
+        const hasVnv = liveList.some((x) => String(x.org).toLowerCase().includes('vnv'));
+        partners = hasVnv ? liveList : [basePartner].concat(liveList);
         grid.innerHTML = partners.filter((x) => x.visible !== false).map((pt) => {
           const safeOrg = String(pt.org || '').replace(/</g,'&lt;');
           const safeRole = String(pt.role || pt.role_label || '').replace(/</g,'&lt;');
@@ -834,7 +833,7 @@ html.dark .logo-stage {
               try { localStorage.setItem('sf_admin_kpis_v1', JSON.stringify(data.kpis)); } catch (_) {}
               renderLiveKpis(document.getElementById('page-root'));
             }
-            if (Array.isArray(data.partners) && data.partners.length) {
+            if (Array.isArray(data.partners)) {
               try { localStorage.setItem('sf_public_partners_v1', JSON.stringify(data.partners)); } catch (_) {}
               renderLivePartners(document.getElementById('page-root'));
             }
