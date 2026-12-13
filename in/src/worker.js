@@ -19,7 +19,7 @@ async function ensureSchema(db) {
       id TEXT PRIMARY KEY, created_at TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new',
       org TEXT NOT NULL, person TEXT NOT NULL, email TEXT NOT NULL, phone TEXT NOT NULL,
       topic TEXT NOT NULL, unit TEXT, timeline TEXT, note TEXT NOT NULL, link TEXT,
-      signature_key TEXT, admin_notes TEXT DEFAULT ''
+      signature_key TEXT, admin_notes TEXT DEFAULT '', public_reply TEXT DEFAULT ''
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS cms_pages (
       page_key TEXT PRIMARY KEY, html TEXT NOT NULL, embed_url TEXT DEFAULT '', updated_at TEXT NOT NULL
@@ -38,6 +38,7 @@ async function ensureSchema(db) {
       unit TEXT DEFAULT '', visible INTEGER DEFAULT 1, approved_at TEXT NOT NULL
     )`)
   ]);
+  try { await db.prepare("ALTER TABLE proposals ADD COLUMN public_reply TEXT DEFAULT ''").run(); } catch (_) {}
 }
 
 async function hmacSign(secret, msg) {
@@ -102,7 +103,7 @@ function escHtml(s) {
 
 async function sendResendEmail(env, { to, subject, html, text, replyTo }) {
   if (!env.RESEND_API_KEY || !to) return { sent: false, reason: 'missing_key' };
-  const from = env.RESEND_FROM || 'Mạng lưới Sky First <noreply@skyfirst.io.vn>';
+  const from = env.RESEND_FROM || 'Mạng lưới Giáo dục và Phát triển Cộng đồng Sky First <noreply@skyfirst.io.vn>';
   try {
     const payload = { from, to: Array.isArray(to) ? to : [to], subject, html };
     if (text) payload.text = text;
@@ -164,6 +165,26 @@ async function handleApi(request, env) {
     return jsonRes({ pages, kpis: kpisRes.results || [], partners });
   }
 
+  // 1b. PUBLIC: Lookup Proposal Status by ID + Email (safe fields only)
+  if (path === 'proposals/lookup' && method === 'GET') {
+    const id = String(url.searchParams.get('id') || '').trim().toUpperCase();
+    const email = String(url.searchParams.get('email') || '').trim().toLowerCase();
+    if (!id || !email) return jsonRes({ error: 'Thiếu mã hồ sơ hoặc email.' }, 400);
+    const row = await env.DB.prepare(
+      'SELECT id, created_at, status, org, topic, email, public_reply FROM proposals WHERE UPPER(id) = ? AND LOWER(email) = ?'
+    ).bind(id, email).first();
+    if (!row) return jsonRes({ error: 'Không tìm thấy hồ sơ.' }, 404);
+    return jsonRes({
+      id: row.id,
+      createdAt: row.created_at,
+      status: row.status,
+      org: row.org,
+      topic: row.topic,
+      deptEmail: routeDeptEmail(row.topic),
+      publicReply: row.public_reply || ''
+    });
+  }
+
   // 2. PUBLIC: Submit Partnership Proposal (with lightweight signature image saved to R2)
   if (path === 'proposals' && method === 'POST') {
     let body;
@@ -222,7 +243,6 @@ async function handleApi(request, env) {
                 <div style="margin-bottom:4px;"><span style="color:#64748B;">Mã hồ sơ tiếp nhận:</span> <strong style="color:#0284C7;">${escHtml(id)}</strong></div>
                 <div style="margin-bottom:4px;"><span style="color:#64748B;">Đơn vị / Tổ chức:</span> <strong>${escHtml(org)}</strong></div>
                 <div style="margin-bottom:4px;"><span style="color:#64748B;">Hình thức hợp tác:</span> ${escHtml(topic)}</div>
-                <div style="margin-bottom:4px;"><span style="color:#64748B;">Mảng quan tâm:</span> ${escHtml(unit || 'Toàn Hệ Sinh Thái Sky First')}</div>
                 <div><span style="color:#64748B;">Đầu mối phụ trách:</span> <a href="mailto:${escHtml(deptEmail)}" style="color:#0284C7;text-decoration:none;font-weight:600;">${escHtml(deptEmail)}</a></div>
               </td></tr>
             </table>
@@ -231,6 +251,9 @@ async function handleApi(request, env) {
                 <strong>Thời gian phản hồi tiêu chuẩn:</strong> Bộ phận chuyên trách sẽ phản hồi chi tiết trong vòng <strong>24 đến 48 giờ làm việc</strong> (không bao gồm Thứ 7, Chủ nhật và các ngày nghỉ lễ, Tết theo quy định hiện hành của Mạng lưới Giáo dục và Phát triển Cộng đồng Sky First và pháp luật Việt Nam).
               </td></tr>
             </table>
+            <div style="text-align:center;margin:20px 0;">
+              <a href="https://info.skyfirst.io.vn/tra-cuu?id=${encodeURIComponent(id)}" style="display:inline-block;background-color:#0B1D3A;color:#FFFFFF;font-family:Arial,sans-serif;font-size:13px;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:10px;">Tra cứu tiến độ hồ sơ trực tuyến →</a>
+            </div>
             <p style="margin:0 0 14px 0;font-size:14px;color:#475569;"><em>Lưu ý: Đây là thư xác nhận tự động từ hệ thống (noreply@skyfirst.io.vn). Nếu cần bổ sung thông tin ngay, Quý đơn vị chỉ cần nhấn Trả lời (Reply) thư này để kết nối trực tiếp tới ${escHtml(deptEmail)}.</em></p>
             <p style="margin:18px 0 0 0;">Trân trọng,<br/><strong>Phòng Thư Ký — Mạng lưới Giáo dục và Phát triển Cộng đồng Sky First</strong></p>
           </td>
@@ -261,7 +284,6 @@ async function handleApi(request, env) {
       <strong>Người liên hệ:</strong> ${escHtml(person)}<br/>
       <strong>Email:</strong> ${escHtml(email)} · <strong>SĐT:</strong> ${escHtml(phone)}<br/>
       <strong>Hình thức:</strong> ${escHtml(topic)}<br/>
-      <strong>Mảng quan tâm:</strong> ${escHtml(unit || '-')}<br/>
       <strong>Thời gian dự kiến:</strong> ${escHtml(timeline || '-')}<br/>
       <strong>Link tài liệu:</strong> ${link ? `<a href="${escHtml(link)}" style="color:#0284C7;">Mở tài liệu trình bày</a>` : 'Không đính kèm'}</p>
       <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;margin:12px 0;">
@@ -349,7 +371,7 @@ async function handleApi(request, env) {
       const proposals = (props.results || []).map((r) => ({
         id: r.id, createdAt: r.created_at, status: r.status, org: r.org, person: r.person,
         email: r.email, phone: r.phone, topic: r.topic, unit: r.unit, timeline: r.timeline,
-        note: r.note, link: r.link, adminNotes: r.admin_notes || '',
+        note: r.note, link: r.link, adminNotes: r.admin_notes || '', publicReply: r.public_reply || '',
         signatureDataUrl: r.signature_key ? ('/api/admin/signature/' + encodeURIComponent(r.signature_key)) : ''
       }));
       const documents = (docs.results || []).map((d) => ({
@@ -375,8 +397,8 @@ async function handleApi(request, env) {
       if (method === 'PATCH') {
         const body = await request.json();
         const nextStatus = String(body.status || 'new');
-        await env.DB.prepare('UPDATE proposals SET status = ?, admin_notes = ? WHERE id = ?')
-          .bind(nextStatus, String(body.adminNotes || ''), id).run();
+        await env.DB.prepare('UPDATE proposals SET status = ?, admin_notes = ?, public_reply = ? WHERE id = ?')
+          .bind(nextStatus, String(body.adminNotes || ''), String(body.publicReply || ''), id).run();
         if (nextStatus === 'signed') {
           const prop = await env.DB.prepare('SELECT org, topic, unit FROM proposals WHERE id = ?').bind(id).first();
           if (prop) {
@@ -490,6 +512,7 @@ const VALID_PUBLIC_ROUTES = new Set([
   'he-sinh-thai',
   'thuong-hieu',
   'hop-tac',
+  'tra-cuu',
   'chinh-sach-bao-mat',
   'dieu-khoan-su-dung'
 ]);

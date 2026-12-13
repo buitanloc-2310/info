@@ -8,7 +8,7 @@ Vào **Cloudflare Dashboard → Workers & Pages → Dự án của bạn → Set
 - `ADMIN_EMAIL` — Email đăng nhập quản trị `/admin` (ví dụ: `lienhe@skyfirst.io.vn`)
 - `ADMIN_PASSWORD` — Mật khẩu đăng nhập quản trị `/admin`
 - `RESEND_API_KEY` — API Key của Resend để tự động gửi thư xác nhận cho đối tác & thông báo nội bộ về phòng ban phụ trách
-- *(Tùy chọn)* `RESEND_FROM` — Địa chỉ gửi đi đã xác thực trên Resend (mặc định: `Mạng lưới Sky First <noreply@skyfirst.io.vn>`)
+- *(Tùy chọn)* `RESEND_FROM` — Địa chỉ gửi đi đã xác thực trên Resend (mặc định: `Mạng lưới Giáo dục và Phát triển Cộng đồng Sky First <noreply@skyfirst.io.vn>`)
 - *(Tùy chọn)* `SESSION_SECRET` — Chuỗi ký phiên đăng nhập ngẫu nhiên (nếu bỏ trống hệ thống tự dẫn xuất an toàn từ `ADMIN_PASSWORD`)
 
 ## 2. Kết nối Cơ sở dữ liệu & Kho lưu trữ (Bindings)

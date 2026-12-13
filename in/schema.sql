@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS proposals (
   note TEXT NOT NULL,
   link TEXT,
   signature_key TEXT,
-  admin_notes TEXT DEFAULT ''
+  admin_notes TEXT DEFAULT '',
+  public_reply TEXT DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS cms_pages (
