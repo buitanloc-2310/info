@@ -32,6 +32,10 @@ async function ensureSchema(db) {
     )`),
     db.prepare(`CREATE TABLE IF NOT EXISTS audit_logs (
       id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS partners (
+      id TEXT PRIMARY KEY, proposal_id TEXT, org TEXT NOT NULL, role_label TEXT NOT NULL,
+      unit TEXT DEFAULT '', visible INTEGER DEFAULT 1, approved_at TEXT NOT NULL
     )`)
   ]);
 }
@@ -143,17 +147,21 @@ async function handleApi(request, env) {
   if (!env.DB) return jsonRes({ error: 'Database binding missing' }, 500);
   await ensureSchema(env.DB);
 
-  // 1. PUBLIC: Load CMS overrides & KPIs
+  // 1. PUBLIC: Load CMS overrides, KPIs & Auto-Approved Partners
   if (path === 'public/cms' && method === 'GET') {
-    const [pagesRes, kpisRes] = await Promise.all([
+    const [pagesRes, kpisRes, partnersRes] = await Promise.all([
       env.DB.prepare('SELECT page_key, html, embed_url, updated_at FROM cms_pages').all(),
-      env.DB.prepare('SELECT kpi_key, label, val FROM site_kpis ORDER BY sort_order ASC').all()
+      env.DB.prepare('SELECT kpi_key, label, val FROM site_kpis ORDER BY sort_order ASC').all(),
+      env.DB.prepare('SELECT id, proposal_id, org, role_label, unit, approved_at FROM partners WHERE visible = 1 ORDER BY approved_at DESC').all()
     ]);
     const pages = {};
     (pagesRes.results || []).forEach((r) => {
       pages[r.page_key] = { html: r.html, embedUrl: r.embed_url || '', updatedAt: r.updated_at };
     });
-    return jsonRes({ pages, kpis: kpisRes.results || [] });
+    const partners = (partnersRes.results || []).map((p) => ({
+      id: p.id, proposalId: p.proposal_id, org: p.org, role: p.role_label, unit: p.unit, approvedAt: p.approved_at, visible: true
+    }));
+    return jsonRes({ pages, kpis: kpisRes.results || [], partners });
   }
 
   // 2. PUBLIC: Submit Partnership Proposal (with lightweight signature image saved to R2)
@@ -366,9 +374,20 @@ async function handleApi(request, env) {
       const id = decodeURIComponent(path.slice('admin/proposals/'.length));
       if (method === 'PATCH') {
         const body = await request.json();
+        const nextStatus = String(body.status || 'new');
         await env.DB.prepare('UPDATE proposals SET status = ?, admin_notes = ? WHERE id = ?')
-          .bind(String(body.status || 'new'), String(body.adminNotes || ''), id).run();
-        await addAudit(env.DB, sess.email, `Cập nhật hồ sơ ${id}`);
+          .bind(nextStatus, String(body.adminNotes || ''), id).run();
+        if (nextStatus === 'signed') {
+          const prop = await env.DB.prepare('SELECT org, topic, unit FROM proposals WHERE id = ?').bind(id).first();
+          if (prop) {
+            await env.DB.prepare(`INSERT INTO partners (id, proposal_id, org, role_label, unit, visible, approved_at)
+              VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(id) DO UPDATE SET org=excluded.org, role_label=excluded.role_label, unit=excluded.unit, visible=1`)
+              .bind('PT-' + id, id, prop.org, prop.topic, prop.unit || 'Toàn Hệ Sinh Thái Sky First', new Date().toISOString()).run();
+            await addAudit(env.DB, sess.email, `Duyệt ký kết & tự động công bố đối tác: ${prop.org}`);
+          }
+        } else {
+          await addAudit(env.DB, sess.email, `Cập nhật hồ sơ ${id}`);
+        }
         return jsonRes({ ok: true });
       }
       if (method === 'DELETE') {

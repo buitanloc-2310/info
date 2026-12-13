@@ -44,3 +44,13 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   actor TEXT NOT NULL,
   action TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS partners (
+  id TEXT PRIMARY KEY,
+  proposal_id TEXT,
+  org TEXT NOT NULL,
+  role_label TEXT NOT NULL,
+  unit TEXT DEFAULT '',
+  visible INTEGER DEFAULT 1,
+  approved_at TEXT NOT NULL
+);
