@@ -1,0 +1,12 @@
+name = "info-skyfirst"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "wed"
+database_id = "942c7ed9-fd5e-458c-a71f-977269a4ec34"
+
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "sfec-app-files"
