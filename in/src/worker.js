@@ -404,7 +404,7 @@ async function handleApi(request, env) {
           if (prop) {
             await env.DB.prepare(`INSERT INTO partners (id, proposal_id, org, role_label, unit, visible, approved_at)
               VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(id) DO UPDATE SET org=excluded.org, role_label=excluded.role_label, unit=excluded.unit, visible=1`)
-              .bind('PT-' + id, id, prop.org, prop.topic, prop.unit || 'Toàn Hệ Sinh Thái Sky First', new Date().toISOString()).run();
+              .bind('PT-' + id, id, prop.org, prop.topic, prop.unit || 'Mạng lưới Giáo dục và Phát triển Cộng đồng Sky First', new Date().toISOString()).run();
             await addAudit(env.DB, sess.email, `Duyệt ký kết & tự động công bố đối tác: ${prop.org}`);
           }
         } else {
@@ -513,7 +513,9 @@ const VALID_PUBLIC_ROUTES = new Set([
   'thuong-hieu',
   'hop-tac',
   'tra-cuu',
+  'bao-cao-tac-dong',
   'chinh-sach-bao-mat',
+  'chinh-sach-xu-ly-du-lieu-ca-nhan',
   'dieu-khoan-su-dung'
 ]);
 
