@@ -289,7 +289,7 @@ async function handleApi(request, env) {
       <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px;margin:12px 0;">
         <strong>Nội dung trình bày:</strong><br/>${escHtml(note).replace(/\n/g, '<br/>')}
       </div>
-      <p style="margin:14px 0 0 0;font-size:13px;color:#475569;">Đăng nhập <strong>/admin</strong> để xem chữ ký tay xác nhận và chuyển sang soạn thảo Hợp đồng / MOU.</p>
+      <p style="margin:14px 0 0 0;font-size:13px;color:#475569;">Đăng nhập <strong>/admin</strong> để xem chữ ký tay xác nhận và chuyển sang soạn thảo Thỏa thuận / MOU.</p>
     </td></tr>
   </table>
 </body>
@@ -505,7 +505,7 @@ const VALID_PUBLIC_ROUTES = new Set([
   '',
   'ho-so-nang-luc',
   'ho-so-hoat-dong',
-  'hop-dong-tai-tro',
+  'thoa-thuan-tai-tro',
   'bien-ban-mou',
   'quy-che-phap-ly',
   'bao-tro-phap-ly',
